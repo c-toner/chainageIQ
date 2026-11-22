@@ -6,7 +6,7 @@ const tile = Buffer.from(
   "base64",
 );
 const tileRoute =
-  /https:\/\/(portal\.spatial\.nsw\.gov\.au|maps\.six\.nsw\.gov\.au)\/.*\/tile\//;
+  /https:\/\/(services\.arcgisonline\.com\/.*\/tile\/|tile\.openstreetmap\.org\/)/;
 async function ready(page: Page) {
   await expect(page.locator(".map-wrap")).toHaveAttribute(
     "data-map-state",
@@ -50,7 +50,7 @@ test("satellite loads by default and street switching retains camera and overlay
   await ready(page);
   await expect(page.locator(".map-chainage")).toHaveCount(2);
   await expect(
-    page.getByRole("link", { name: "NSW Spatial Services", exact: true }),
+    page.getByRole("link", { name: "Esri World Imagery", exact: true }),
   ).toBeVisible();
 });
 test("tile failures are visible and retry recovers without losing overlays", async ({
@@ -75,4 +75,43 @@ test("tile failures are visible and retry recovers without losing overlays", asy
   await page.getByRole("button", { name: "Retry map" }).click();
   await ready(page);
   await expect(page.locator(".map-error")).toHaveCount(0);
+});
+
+test("map search fits a selected area and Fit project restores the corridor", async ({
+  page,
+}) => {
+  await page.route(tileRoute, (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: tile }),
+  );
+  await page.route("https://api.geoapify.com/**", (route) =>
+    route.fulfill({
+      json: {
+        features: [
+          {
+            properties: {
+              formatted: "Wallsend, Newcastle, NSW, Australia",
+              lon: 151.67,
+              lat: -32.9,
+              result_type: "suburb",
+            },
+            bbox: [151.64, -32.93, 151.7, -32.87],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/demo");
+  await ready(page);
+  const before = await endpointPosition(page);
+  await page.getByRole("combobox", { name: "Search map" }).fill("Wallsend");
+  await page
+    .getByRole("option", { name: "Wallsend, Newcastle, NSW, Australia" })
+    .click();
+  await expect
+    .poll(async () => Math.abs((await endpointPosition(page)).x - before.x))
+    .toBeGreaterThan(100);
+  await page.getByRole("button", { name: "Fit project", exact: true }).click();
+  await expect
+    .poll(async () => Math.abs((await endpointPosition(page)).x - before.x))
+    .toBeLessThan(2);
 });

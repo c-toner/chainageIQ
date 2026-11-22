@@ -25,11 +25,11 @@ Open [localhost:3000](http://localhost:3000). With no Supabase settings, the app
 5. Restart Next.js and use `/login` to request an email sign-in link. In Administration, create your organisation. In Projects, create your first project. Import an alignment from Chainage Timeline. The creator receives an explicit project admin membership.
 6. Create invitations in Administration and share the returned token through an approved channel. Invitees sign in with the invited email and accept the token in Administration. The application does not send invitation emails itself.
 
-Satellite imagery and street maps now work without map credentials for NSW projects. The defaults use attributed NSW Spatial Services imagery (aerial/satellite) and street tiles. The imagery is not live; capture dates and available resolution vary. A coverage notice appears outside NSW.
+Satellite imagery and street maps work worldwide without map credentials. Defaults use Esri World Imagery and OpenStreetMap street tiles, with visible attribution. Imagery is not live; capture dates and resolution vary by location. Standard Web Mercator maps cover latitudes approximately 85°S to 85°N, excluding the poles. Tiles stop at zoom 19 and are enlarged at closer zooms to avoid requesting unsupported detail.
 
-For projects outside NSW or a contracted commercial service, configure `NEXT_PUBLIC_MAP_STYLE_URL` and `NEXT_PUBLIC_SATELLITE_STYLE_URL` with MapLibre-compatible style URLs. Explicit URLs override the regional defaults. Restrict provider keys to your application origins and redeploy after changing these build-time variables. The application includes loading, timeout, visible partial-tile failure, retry, fit-project, scale and fullscreen controls. Switching styles preserves the camera; filtering updates overlays without recreating the map.
+For a contracted commercial service, configure `NEXT_PUBLIC_MAP_STYLE_URL` and `NEXT_PUBLIC_SATELLITE_STYLE_URL` with MapLibre-compatible style URLs. Explicit URLs override the worldwide defaults. Restrict provider keys to your application origins and redeploy after changing these build-time variables. The application includes loading, timeout, visible partial-tile failure, retry, fit-project, scale and fullscreen controls. Switching styles preserves the camera; filtering updates overlays without recreating the map.
 
-Sources: [NSW imagery catalogue](https://www.data.nsw.gov.au/data/dataset/nsw-imagery), [NSW street basemap catalogue](https://data.nsw.gov.au/data/dataset/nsw-basemap). Public service availability is outside the app's control; arrange a provider SLA if required by the client.
+Sources: [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9), [OpenStreetMap tile usage policy](https://operations.osmfoundation.org/policies/tiles/). The app requests visible tiles directly with normal browser caching and referrer headers; it does not bulk-download or offer offline basemaps. Public service availability is outside the app's control; arrange a provider SLA if required by the client.
 
 ## Deploy to Vercel
 
@@ -85,3 +85,11 @@ The suite refuses an existing application database. Use a fresh database for eac
 - [Implemented scope and remaining work](docs/IMPLEMENTATION-STATUS.md)
 
 Auth integration follows [Supabase's server-side authentication guidance](https://supabase.com/docs/guides/auth/server-side/creating-a-client); session refresh uses the [Next.js Proxy convention](https://nextjs.org/docs/app/getting-started/proxy).
+
+## Project address autocomplete
+
+The project Location field supports worldwide Geoapify address suggestions after three characters and a 350ms typing pause, with Australia preferred but no country restriction. It supports arrow keys/Enter, pointer selection, Escape, manual entry and service failure messages. Selected text is saved as the project location; this does not create surveyed coordinates or an alignment.
+
+Create a Geoapify project at https://myprojects.geoapify.com, obtain an API key, and restrict allowed origins/referrers to `https://chainage-iq.vercel.app` (and localhost only for development). Add `NEXT_PUBLIC_GEOAPIFY_API_KEY` to Vercel Production and redeploy the updated source. The key is intentionally browser-visible; use provider restrictions and quotas. Typing in the enabled field sends address queries to Geoapify. Without a key, manual location entry remains available. Actual address availability depends on provider data; include suburb/country to disambiguate short queries. See https://apidocs.geoapify.com/docs/geocoding/address-autocomplete/.
+
+Map search uses the same `NEXT_PUBLIC_GEOAPIFY_API_KEY`. Select a suggested suburb/city/address to fit its provider-supplied bounds, or centre at an appropriate zoom when no bounds are returned. Search only changes the map view, not project data. Fit project returns to the alignment.

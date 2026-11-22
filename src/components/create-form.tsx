@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import AddressAutocomplete from "@/components/address-autocomplete";
 import type { WorkspaceData } from "@/lib/types";
 import { parseChainage, locateOnAlignment } from "@/lib/chainage";
 import { issueSchema } from "@/lib/validation";
@@ -248,10 +249,7 @@ export default function CreateForm({
       )}
       {kind === "project" && (
         <>
-          <label>
-            Location
-            <input name="location" placeholder="Western Sydney, NSW" />
-          </label>
+          <AddressAutocomplete />
           <label>
             Description
             <textarea name="description" rows={3} />

@@ -1,10 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Alignment, Issue } from "@/lib/types";
 import { formatChainage } from "@/lib/chainage";
-import { resolveBasemap, withinNSW, type BasemapMode } from "@/lib/basemaps";
+import { resolveBasemap, type BasemapMode } from "@/lib/basemaps";
+
+import AddressAutocomplete from "@/components/address-autocomplete";
+import { searchCamera, type SearchLocation } from "@/lib/location-search";
 
 function installOverlays(
   m: maplibregl.Map,
@@ -166,13 +169,33 @@ export default function IssueMap({
   const [mode, setMode] = useState<BasemapMode>("satellite"),
     [retry, setRetry] = useState(0);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading"),
-    [error, setError] = useState(""),
-    [outside, setOutside] = useState(false);
+    [error, setError] = useState("");
   const custom =
     mode === "satellite"
       ? process.env.NEXT_PUBLIC_SATELLITE_STYLE_URL
       : process.env.NEXT_PUBLIC_MAP_STYLE_URL;
-  const regional = !custom?.trim();
+  const provider = resolveBasemap(mode, custom).provider;
+  const locate = useCallback((location: SearchLocation) => {
+    const m = map.current;
+    if (!m) return;
+    m.stop();
+    const duration = window.matchMedia("(prefers-reduced-motion: reduce)")
+      .matches
+      ? 0
+      : 700;
+    if (location.bounds) {
+      const [west, south, east, north] = location.bounds;
+      m.fitBounds(
+        [
+          [west, south],
+          [east, north],
+        ],
+        { padding: 45, maxZoom: 17, duration, bearing: 0, pitch: 0 },
+      );
+    } else {
+      m.flyTo({ ...searchCamera(location), duration, bearing: 0, pitch: 0 });
+    }
+  }, []);
   const refreshLabels = useRef<() => void>(() => {});
   const fitProject = useRef<() => void>(() => {});
   useEffect(() => {
@@ -234,11 +257,6 @@ export default function IssueMap({
         );
       }
     }, 20000);
-    const coverage = () => {
-      if (!alive) return;
-      const c = m.getCenter();
-      setOutside(regional && !withinNSW(c.lng, c.lat));
-    };
     const observer = new ResizeObserver(() => m.resize());
     observer.observe(container.current);
     fitProject.current = () => {
@@ -281,7 +299,6 @@ export default function IssueMap({
         fitProject.current();
         fittedProject.current = key;
       }
-      coverage();
     });
     m.on("idle", () => {
       if (!alive || failed) return;
@@ -297,7 +314,6 @@ export default function IssueMap({
         "Some map tiles could not be loaded. The imagery may be incomplete. Retry or choose the other map view.",
       );
     });
-    m.on("moveend", coverage);
     m.on("click", "points", (event) => {
       const issue = dataRef.current.issues.find(
         (i) => i.id === event.features?.[0]?.properties.id,
@@ -349,7 +365,7 @@ export default function IssueMap({
       m.remove();
       map.current = null;
     };
-  }, [mode, custom, regional, retry]);
+  }, [mode, custom, retry]);
   function switchView(next: BasemapMode) {
     if (next === mode) return;
     setState("loading");
@@ -362,73 +378,74 @@ export default function IssueMap({
     setRetry((n) => n + 1);
   }
   return (
-    <div className="map-wrap" data-basemap={mode} data-map-state={state}>
-      <div
-        ref={container}
-        className="map-canvas"
-        aria-label="Interactive geographic issue map"
-      />
-      <div className="map-toolbar">
-        <div className="basemap-switch" role="group" aria-label="Basemap">
-          <button
-            aria-pressed={mode === "street"}
-            onClick={() => switchView("street")}
-          >
-            Street
+    <div className="map-with-search">
+      <div className="map-search">
+        <AddressAutocomplete onLocate={locate} />
+      </div>
+      <div className="map-wrap" data-basemap={mode} data-map-state={state}>
+        <div
+          ref={container}
+          className="map-canvas"
+          aria-label="Interactive geographic issue map"
+        />
+        <div className="map-toolbar">
+          <div className="basemap-switch" role="group" aria-label="Basemap">
+            <button
+              aria-pressed={mode === "street"}
+              onClick={() => switchView("street")}
+            >
+              Street
+            </button>
+            <button
+              aria-pressed={mode === "satellite"}
+              onClick={() => switchView("satellite")}
+            >
+              Satellite
+            </button>
+          </div>
+          <button onClick={() => fitProject.current()} className="fit-project">
+            Fit project
           </button>
-          <button
-            aria-pressed={mode === "satellite"}
-            onClick={() => switchView("satellite")}
-          >
-            Satellite
-          </button>
         </div>
-        <button onClick={() => fitProject.current()} className="fit-project">
-          Fit project
-        </button>
-      </div>
-      <div className="map-provider">
-        <span>
-          {regional ? "NSW Spatial Services" : "Project map provider"}
-          {mode === "satellite" ? " · Aerial / satellite" : " · Street map"}
-        </span>
-        {regional && <small>NSW coverage · imagery dates vary</small>}
-      </div>
-      {state === "loading" && (
-        <div className="map-loading-indicator" role="status">
-          Loading {mode === "satellite" ? "imagery" : "street map"}…
+        <div className="map-provider">
+          <span>
+            {provider}
+            {mode === "satellite" ? " · Aerial / satellite" : " · Street map"}
+          </span>
+          {mode === "satellite" && (
+            <small>Imagery dates and detail vary by location</small>
+          )}
         </div>
-      )}
-      {outside && (
-        <p className="map-coverage" role="status">
-          Outside the built-in NSW coverage. Configure a provider for this
-          project’s region.
-        </p>
-      )}
-      <div className="map-legend">
-        <span>
-          <i className="dot critical" />
-          Critical
-        </span>
-        <span>
-          <i className="dot high" />
-          High
-        </span>
-        <span>
-          <i className="dot medium" />
-          Medium
-        </span>
-        <span>
-          <i className="line-key" />
-          Alignment
-        </span>
-      </div>
-      {error && (
-        <div className="map-error" role="alert">
-          <span>{error}</span>
-          <button onClick={retryMap}>Retry map</button>
+        {state === "loading" && (
+          <div className="map-loading-indicator" role="status">
+            Loading {mode === "satellite" ? "imagery" : "street map"}…
+          </div>
+        )}
+        <div className="map-legend">
+          <span>
+            <i className="dot critical" />
+            Critical
+          </span>
+          <span>
+            <i className="dot high" />
+            High
+          </span>
+          <span>
+            <i className="dot medium" />
+            Medium
+          </span>
+          <span>
+            <i className="line-key" />
+            Alignment
+          </span>
         </div>
-      )}
+        {error && (
+          <div className="map-error" role="alert">
+            <span>{error}</span>
+            <button onClick={retryMap}>Retry map</button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

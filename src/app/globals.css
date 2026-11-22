@@ -2084,3 +2084,75 @@ button,
     align-items: flex-start;
   }
 }
+
+.address-autocomplete {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+.address-autocomplete input {
+  width: 100%;
+}
+.address-autocomplete ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #cbd9d1;
+  border-radius: 8px;
+  background: white;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.address-autocomplete ul[hidden] {
+  display: none;
+}
+.address-autocomplete li {
+  padding: 12px;
+  cursor: pointer;
+  border-radius: 5px;
+  color: #1b3329;
+}
+.address-autocomplete li:hover,
+.address-autocomplete li[aria-selected="true"] {
+  background: #e7f2ec;
+}
+.address-autocomplete small {
+  font-size: 12px;
+  color: #566a60;
+  line-height: 1.5;
+}
+.address-autocomplete small:empty {
+  display: none;
+}
+.address-autocomplete a {
+  text-decoration: underline;
+}
+
+/* Search sits above the canvas so it stays usable on small maps and phones. */
+.map-with-search {
+  min-width: 0;
+}
+.map-search {
+  position: relative;
+  z-index: 4;
+  background: white;
+  padding: 10px 14px;
+  border-bottom: 1px solid #dce5df;
+}
+.map-search .address-autocomplete {
+  gap: 4px;
+}
+.map-search input {
+  padding: 10px 12px;
+  border: 1px solid #cbd9d1;
+  border-radius: 7px;
+  font: inherit;
+}
+.map-search .address-autocomplete ul {
+  position: absolute;
+  z-index: 5;
+  top: 70px;
+  left: 0;
+  right: 0;
+  box-shadow: 0 8px 18px #183a2526;
+}

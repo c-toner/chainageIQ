@@ -1,18 +1,18 @@
 import type { StyleSpecification } from "maplibre-gl";
 export type BasemapMode = "street" | "satellite";
-export const NSW_BOUNDS: [number, number, number, number] = [
-  140, -38, 154, -28,
-];
-const attribution =
-  '© <a href="https://www.spatial.nsw.gov.au/" target="_blank" rel="noopener">NSW Spatial Services</a> · <a href="https://www.data.nsw.gov.au/data/dataset/nsw-imagery" target="_blank" rel="noopener">Imagery sources & currency</a>';
+const satelliteAttribution =
+  'Source: <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noopener">Esri World Imagery</a>, Vantor, Earthstar Geographics, and the GIS User Community';
+const streetAttribution =
+  '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener">Report a map issue</a>';
 export function resolveBasemap(
   mode: BasemapMode,
   custom?: string,
-): { style: string | StyleSpecification; regional: boolean } {
-  if (custom?.trim()) return { style: custom.trim(), regional: false };
+): { style: string | StyleSpecification; provider: string } {
+  if (custom?.trim())
+    return { style: custom.trim(), provider: "Project map provider" };
   const satellite = mode === "satellite";
   return {
-    regional: true,
+    provider: satellite ? "Esri World Imagery" : "OpenStreetMap",
     style: {
       version: 8,
       sources: {
@@ -20,14 +20,13 @@ export function resolveBasemap(
           type: "raster",
           tiles: [
             satellite
-              ? "https://portal.spatial.nsw.gov.au/aid/tile/rest/services/NSWWebImagery/MapServer/tile/{z}/{y}/{x}"
-              : "https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Base_Map/MapServer/tile/{z}/{y}/{x}",
+              ? "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              : "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
           ],
           tileSize: 256,
           minzoom: 0,
-          maxzoom: satellite ? 20 : 21,
-          bounds: NSW_BOUNDS,
-          attribution,
+          maxzoom: 19,
+          attribution: satellite ? satelliteAttribution : streetAttribution,
         },
       },
       layers: [
@@ -45,12 +44,4 @@ export function resolveBasemap(
       ],
     },
   };
-}
-export function withinNSW(lng: number, lat: number) {
-  return (
-    lng >= NSW_BOUNDS[0] &&
-    lng <= NSW_BOUNDS[2] &&
-    lat >= NSW_BOUNDS[1] &&
-    lat <= NSW_BOUNDS[3]
-  );
 }
